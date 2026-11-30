@@ -1725,10 +1725,10 @@
   const locateBtn = document.createElement('button');
   locateBtn.className = 'locate-btn';
   locateBtn.type = 'button';
-  locateBtn.title = '지도에서 내 위치 보기';
-  locateBtn.setAttribute('aria-label', '지도에서 내 위치 보기');
+  locateBtn.title = '내 위치와 가까운 곳 보기';
+  locateBtn.setAttribute('aria-label', '내 위치와 가까운 곳 보기');
   locateBtn.innerHTML = locateSvg();
-  locateBtn.addEventListener('click', showMe);
+  locateBtn.addEventListener('click', findNearby);
   document.getElementById('mapWrap').appendChild(locateBtn);
 
   // 내 위치 표시. 위치는 이 기기 안에서 지도에 점을 찍는 데만 쓰고 어디로도 보내지 않는다.
@@ -2138,29 +2138,6 @@
     return msg;
   }
 
-  function showMe(){
-    if(!navigator.geolocation){
-      showLocateMessage('이 브라우저에서는 위치 확인을 지원하지 않아요.', false, '내 위치 보기');
-      return;
-    }
-    setFinding(true);
-    navigator.geolocation.getCurrentPosition(
-      pos => {
-        setFinding(false);
-        if(placeMe(pos.coords.latitude, pos.coords.longitude)){
-          if(checkStamps(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy)){ startWatch(); return; }
-          bringIntoView(meMarker);
-          meMarker.scrollIntoView({behavior:'smooth', block:'center'});
-          startWatch();
-        } else {
-          showLocateMessage('지금 있는 곳은 이 지도 밖이에요. 유성구 근처에 오면 유성이가 내 자리를 알려 줄게요.', false, '내 위치 보기');
-        }
-      },
-      err => { setFinding(false); showLocateMessage(locateError(err), false, '내 위치 보기'); },
-      {enableHighAccuracy:true, timeout:10000, maximumAge:60000}
-    );
-  }
-
   function findNearby(){
     if(!navigator.geolocation){
       showLocateMessage('이 브라우저에서는 위치 확인을 지원하지 않아요.');
@@ -2171,7 +2148,8 @@
     navigator.geolocation.getCurrentPosition(
       pos => {
         setFinding(false);
-        if(placeMe(pos.coords.latitude, pos.coords.longitude)) startWatch();
+        // 유성이를 세우고 지도를 그쪽으로 옮겨 둔다 — 목록을 닫으면 바로 내 자리가 보인다
+        if(placeMe(pos.coords.latitude, pos.coords.longitude)){ bringIntoView(meMarker); startWatch(); }
         if(checkStamps(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy)) return;
         showNearbyList(pos.coords.latitude, pos.coords.longitude);
       },
