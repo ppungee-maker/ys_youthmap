@@ -438,9 +438,6 @@
   .wx-rows{display:grid;gap:7px;margin:2px 0 0;}
   .wx-rows div{display:flex;justify-content:space-between;gap:12px;font-size:14px;}
   .wx-rows b{font-weight:700;}
-  .map-caption{
-    text-align:center;font-size:12px;color:var(--ink-soft);margin:0 0 10px;
-  }
 
   .map-wrap{
     position:relative;
@@ -822,7 +819,7 @@
     <div class="masthead-text">
       <span class="eyebrow">유성구에 있는</span>
       <h1><span class="t-green">우리 동네</span><br><span class="t-coral">보물찾기</span></h1>
-      <p>실제 유성구 13개 행정동 경계를 그대로 그린 지도예요. 건물을 눌러 청소년 시설과 소식을 찾아보세요.</p>
+      <p>건물을 누르면 어떤 곳인지 알려줘요. 직접 찾아가서 도장을 모아 보세요.</p>
     </div>
     <button class="mascot" id="chestBtn" type="button" aria-label="보물상자 — 미션 보기"></button>
   </div>
@@ -850,7 +847,6 @@
     </button>
 
     <div class="chip-row" id="chipRow" role="group" aria-label="지도에 표시할 항목 고르기"></div>
-    <p class="map-caption">실제 행정동 경계 · 실제 도로망(간선·주요도로) · 갑천 등 하천 반영</p>
 
     <div class="map-wrap" id="mapWrap">
       <div id="mapViewport">
@@ -1081,7 +1077,7 @@
             <rect x="-228.0" y="-124.0" width="456.0" height="14.0" rx="7.0" fill="rgba(40,28,16,.14)"/>
             <circle cx="-208.0" cy="-152.0" r="7.2" fill="#8A6239"/>
             <circle cx="208.0" cy="-152.0" r="7.2" fill="#8A6239"/>
-            <text y="-132.0" font-size="68" fill="#56351A">온천 항구마을</text>
+            <text y="-132.0" font-size="68" fill="#56351A">유성 온천마을</text>
           </g>
           <g transform="translate(480,1074) rotate(-2)">
             <ellipse cy="16" rx="101" ry="14" fill="rgba(40,70,30,.22)"/>
@@ -1093,7 +1089,7 @@
             <rect x="-228.0" y="-124.0" width="456.0" height="14.0" rx="7.0" fill="rgba(40,28,16,.14)"/>
             <circle cx="-208.0" cy="-152.0" r="7.2" fill="#8A6239"/>
             <circle cx="208.0" cy="-152.0" r="7.2" fill="#8A6239"/>
-            <text y="-132.0" font-size="68" fill="#56351A">노은 신시가지</text>
+            <text y="-134.0" font-size="62" fill="#56351A">노은 월드컵마을</text>
           </g>
           <g transform="translate(1040,932) rotate(3)">
             <ellipse cy="16" rx="101" ry="14" fill="rgba(40,70,30,.22)"/>
@@ -1105,7 +1101,7 @@
             <rect x="-228.0" y="-124.0" width="456.0" height="14.0" rx="7.0" fill="rgba(40,28,16,.14)"/>
             <circle cx="-208.0" cy="-152.0" r="7.2" fill="#8A6239"/>
             <circle cx="208.0" cy="-152.0" r="7.2" fill="#8A6239"/>
-            <text y="-132.0" font-size="68" fill="#56351A">대덕 연구소숲</text>
+            <text y="-132.0" font-size="68" fill="#56351A">대덕 과학자숲</text>
           </g>
           <g transform="translate(1340,1062) rotate(-2.5)">
             <ellipse cy="16" rx="113" ry="14" fill="rgba(40,70,30,.22)"/>
@@ -1117,7 +1113,7 @@
             <rect x="-257.0" y="-124.0" width="514.0" height="14.0" rx="7.0" fill="rgba(40,28,16,.14)"/>
             <circle cx="-237.0" cy="-152.0" r="7.2" fill="#8A6239"/>
             <circle cx="237.0" cy="-152.0" r="7.2" fill="#8A6239"/>
-            <text y="-132.0" font-size="68" fill="#56351A">테크노밸리 등대</text>
+            <text y="-134.0" font-size="62" fill="#56351A">관평 테크노밸리</text>
           </g>
           <g transform="translate(412,1904) rotate(-3)">
             <ellipse cy="16" rx="101" ry="14" fill="rgba(40,70,30,.22)"/>
@@ -1129,7 +1125,7 @@
             <rect x="-228.0" y="-124.0" width="456.0" height="14.0" rx="7.0" fill="rgba(40,28,16,.14)"/>
             <circle cx="-208.0" cy="-152.0" r="7.2" fill="#8A6239"/>
             <circle cx="208.0" cy="-152.0" r="7.2" fill="#8A6239"/>
-            <text y="-132.0" font-size="68" fill="#56351A">도안 해안마을</text>
+            <text y="-134.0" font-size="62" fill="#56351A">도안 호숫가마을</text>
         </g>
         </g>
       </svg>
@@ -1142,7 +1138,7 @@
   </div>
 
   <footer class="notes">
-    <p>모든 점은 실제 위경도를 섬 윤곽에 맞춰 찍은 자리예요. 동네까지는 맞지만 골목 단위로는 조금 어긋날 수 있으니, 찾아갈 때는 길찾기 버튼으로 지도앱을 열어 주세요.</p>
+    <p>지도의 점은 골목까지 딱 맞지는 않아요. 찾아갈 때는 길찾기 버튼으로 지도앱을 열어 주세요.</p>
     <p>도서관·박물관·돌봄시설의 여는 시간은 바뀔 수 있어요. 가기 전에 전화로 한 번 확인해요.</p>
     <ul class="sources">
       <li><h2 class="sources-title">정보 출처</h2></li>
@@ -1693,7 +1689,7 @@
 
   const postBtn = document.createElement('button');
   postBtn.className = 'post-btn';
-  // 섬 가운데는 시설·상자·표지판이 몰려 우체국이 묻혔다. 도안 해안마을 아래 빈 땅으로 뺐다.
+  // 섬 가운데는 시설·상자·표지판이 몰려 우체국이 묻혔다. 도안 호숫가마을 아래 빈 땅으로 뺐다.
   postBtn.style.left = '30.56%';
   postBtn.style.top = '79.3%';
   postBtn.setAttribute('aria-label', '우체국 새소식 보기');
