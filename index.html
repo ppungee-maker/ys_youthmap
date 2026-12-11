@@ -1183,9 +1183,12 @@
       left:46.49, top:49.64, lat:36.3806509, lng:127.3238100, addr:'유성구 북유성대로 158', tel:'042-820-8900', hours:'화~토 09:00~21:00 / 일 09:00~18:00 / 월 휴관',
       desc:'공연장(346석)·댄스연습실·밴드실·체육관을 갖춘 유성구 청소년 활동의 본부예요.'},
     {id:'f6', num:3, name:'유성구청소년상담복지센터', cat:'상담복지', dong:'죽동(온천2동)', region:2,
-      left:42.14, top:52.13, lat:36.3804952, lng:127.3236602, desc:'고민이 있을 때 또래상담사와 이야기 나눌 수 있는 상담 공간이에요.'},
+      left:42.14, top:52.13, lat:36.3804952, lng:127.3236602, addr:'유성구 북유성대로 158 (청소년수련관 건물)',
+      // 센터 직통번호·운영시간은 아직 확인 못 함 — 그때까지 전국 공통 청소년 상담전화 1388 을 둔다
+      tel:'1388 (청소년 상담전화, 24시간)', hotline:true,
+      desc:'고민이 있을 때 또래상담사와 이야기 나눌 수 있는 상담 공간이에요.'},
     {id:'f7', num:4, name:'유성구미래교육지원센터', cat:'진로체험', dong:'죽동(온천2동)', region:2,
-      left:50.84, top:52.11, lat:36.3806000, lng:127.3237300, desc:'2026년 새단장하면서 대덕특구 연구기관과 함께 AI·디지털 역량 중심 진로체험 프로그램으로 확대됐어요.'},
+      left:50.84, top:52.11, lat:36.3806000, lng:127.3237300, addr:'유성구 북유성대로 158 (청소년수련관 건물)', desc:'2026년 새단장하면서 대덕특구 연구기관과 함께 AI·디지털 역량 중심 진로체험 프로그램으로 확대됐어요.'},
     {id:'f8', num:5, name:'학교밖청소년지원센터 꿈드림', cat:'학교밖지원', dong:'장대동(온천2동)', region:2,
       left:57.4, top:55.6, lat:36.3631103, lng:127.3377119, addr:'유성구 유성대로 798-1(장대동), 메디칼벤처센터 2층', tel:'042-826-1388', hours:'월~금 09:00~18:00 / 주말·공휴일 휴무',
       desc:'학교를 그만둔 청소년의 자립과 배움을 돕는 지원센터예요.'},
@@ -2239,7 +2242,7 @@
       <div class="addr">${fac.addr ? esc(fac.addr) + ' · ' : ''}${fac.dong}</div>
       ${stampLine('f:' + fac.id)}
       <p>${fac.desc}</p>
-      ${hoursTel(fac, !!fac.tel)}
+      ${hoursTel(fac, !!fac.tel && !fac.hotline)}
       ${routeLinks(fac.name, fac.lat, fac.lng)}
       <button class="modal-close" id="closeBtn">닫기</button>`;
     bindClose();
@@ -2266,7 +2269,7 @@
   // 여는 시간·전화 — 시설(핀)과 장소(점) 상세 창이 같이 쓴다.
   // askHours: 시간 정보가 없을 때 '전화로 물어보세요'를 붙일지.
   function hoursTel(p, askHours){
-    const tel = p.tel ? `<p>전화 <a href="tel:${esc(p.tel.replace(/\(.*\)/, ''))}">${esc(p.tel)}</a></p>` : '';
+    const tel = p.tel ? `<p>전화 <a href="tel:${esc(p.tel.replace(/\(.*\)/, '').trim())}">${esc(p.tel)}</a></p>` : '';
     const hours = p.hours
       ? `<p><strong>여는 시간</strong><br>${esc(p.hours).replace(/ \/ /g, '<br>')}</p>
          <p class="route-note">시간은 바뀔 수 있어요. 가기 전에 전화로 한 번 확인해요.</p>`
