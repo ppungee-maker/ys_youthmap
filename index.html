@@ -650,6 +650,20 @@
   }
   .legend-text .name{font-weight:700;font-size:14px;}
   .legend-text .meta{font-size:12px;color:var(--ink-soft);margin-top:2px;}
+  .legend-text{flex:1;min-width:0;}
+  .legend-text .name,.legend-text .meta{display:block;}
+  .list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .list-near{flex:none;font-family:inherit;font-size:12.5px;font-weight:700;color:var(--accent-green);
+    background:#FFFFFF;border:2px solid #CFE3D2;border-radius:999px;padding:6px 12px;cursor:pointer;}
+  .list-near:disabled{color:var(--ink-soft);border-color:#DDE8E7;cursor:default;}
+  .list-body{display:grid;gap:8px;}
+  .list-body h3{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:15px;color:var(--ink);}
+  .list-body h3 i{width:12px;height:12px;border-radius:50%;background:var(--c);}
+  .list-body h3 small{font-size:12px;font-weight:400;color:var(--ink-soft);}
+  .list-dist{flex:none;align-self:center;font-family:'Jua',sans-serif;font-size:14px;color:var(--accent-green);}
+  .list-more{font-family:inherit;font-size:13px;color:var(--ink-soft);background:none;border:2px dashed #DDE8E7;
+    border-radius:18px;padding:9px;cursor:pointer;}
+  .list-empty{margin:4px 0 0;font-size:13.5px;color:var(--ink-soft);}
 
   footer.notes{
     max-width:720px;
@@ -1137,7 +1151,11 @@
     </div>
 
     <div class="legend" id="legend">
-      <h2>보물 목록</h2>
+      <div class="list-head">
+        <h2>보물 목록</h2>
+        <button class="list-near" id="listNear" type="button">가까운 순으로 보기</button>
+      </div>
+      <div class="list-body" id="listBody"></div>
     </div>
   </div>
 
@@ -1581,7 +1599,8 @@
   }
 
   const pinLayer = document.getElementById('pinLayer');
-  const legend = document.getElementById('legend');
+  // 지도 아래 '보물 목록'. 스크립트 끝에서 처음 그린다(esc 등 아래쪽 함수가 준비된 뒤).
+  let listReady = false;
   const pinButtons = {};
 
   FACILITIES.forEach(fac=>{
@@ -1594,13 +1613,6 @@
     btn.addEventListener('click', ()=>openFacility(fac));
     pinLayer.appendChild(btn);
     pinButtons[fac.id] = btn;
-
-    const row = document.createElement('button');
-    row.className = 'legend-item';
-    row.innerHTML = `<span class="legend-num" style="background:${REGION_VAR(fac.region)}">${fac.num}</span>
-      <span class="legend-text"><span class="name">${fac.name}</span><span class="meta">${fac.cat} · ${fac.dong}</span></span>`;
-    row.addEventListener('click', ()=>openFacility(fac));
-    legend.appendChild(row);
   });
 
   // 레이어별 색. 칩 줄 순서도 이 순서를 따른다.
@@ -1668,7 +1680,7 @@
     Object.values(pinButtons).forEach(b=>{ b.hidden = !layerOn('facility'); });
     placeButtons.forEach((b, i)=>{ b.hidden = !layerOn(PLACES[i].k); });
     guardButtons.forEach(b=>{ b.hidden = !layerOn('guard'); });
-    legend.hidden = !layerOn('facility');
+    if(listReady) renderPlaceList();
   }
 
   const chipRow = document.getElementById('chipRow');
@@ -2105,6 +2117,7 @@
     if(meWatch !== null || !navigator.geolocation) return;
     meWatch = navigator.geolocation.watchPosition(
       pos => { placeMe(pos.coords.latitude, pos.coords.longitude);
+               setListPos(pos.coords.latitude, pos.coords.longitude);
                checkStamps(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy); },
       () => {},
       {enableHighAccuracy:true, maximumAge:15000}
@@ -2129,6 +2142,7 @@
         setFinding(false);
         // 유성이를 세우고 지도를 그쪽으로 옮겨 둔다 — 목록을 닫으면 바로 내 자리가 보인다
         if(placeMe(pos.coords.latitude, pos.coords.longitude)){ bringIntoView(meMarker); startWatch(); }
+        setListPos(pos.coords.latitude, pos.coords.longitude);
         if(checkStamps(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy)) return;
         showNearbyList(pos.coords.latitude, pos.coords.longitude);
       },
@@ -3065,6 +3079,96 @@
   document.getElementById('chestBtn').addEventListener('click', openStampBoard);
   document.querySelector('.sc-seal').innerHTML = stampSeal();
   refreshStamps();
+
+  // ── 보물 목록: 켜 둔 칩마다 장소를 지도 아래에 늘어놓는다 ───────────────────
+  //  내 위치를 알면 가까운 순(거리 표시), 모르면 이름 순. 공원(93곳)처럼 긴 목록은 앞의 몇 개만 보이고
+  //  '더 보기'로 편다. 위치는 '가까운 순으로 보기'나 과녁 버튼·내 주변 찾기로 받은 것을 같이 쓴다.
+  const LIST_PREVIEW = 8;
+  const listOpen = {};                // 레이어별 '더 보기'를 폈는지
+  let lastPos = null;                 // {lat, lng}
+  const listBody = document.getElementById('listBody');
+  const listNear = document.getElementById('listNear');
+
+  function listItems(id){
+    if(id === 'facility') return FACILITIES.map(f => ({
+      badge:`<span class="legend-num" style="background:${REGION_VAR(f.region)}">${f.num}</span>`,
+      name:f.name, meta:`${f.cat} · ${f.dong}`, lat:f.lat, lng:f.lng, sortKey:String(f.num).padStart(2, '0'),
+      open:() => openFacility(f)}));
+    if(id === 'guard') return GUARDS.map(g => ({
+      badge:`<span class="legend-num" style="background:${GUARD_COLOR};border-radius:6px">지</span>`,
+      name:g.name, meta:g.addr || '아동안전지킴이집', lat:g.lat, lng:g.lng, sortKey:g.name, open:() => openGuard(g)}));
+    return PLACES.filter(p => p.k === id).map(p => ({
+      badge:`<span class="legend-num" style="background:${PLACE_KIND[id].color}">${PLACE_KIND[id].label[0]}</span>`,
+      name:p.name, meta:p.sub, lat:p.lat, lng:p.lng, sortKey:p.name, open:() => openPlace(p)}));
+  }
+
+  function renderPlaceList(){
+    const on = LAYERS.filter(l => l.on);
+    if(!on.length){
+      listBody.innerHTML = '<p class="list-empty">위쪽 버튼(공원, 도서관 …)을 누르면 그 장소들이 여기 나와요.</p>';
+      return;
+    }
+    listBody.innerHTML = '';
+    on.forEach(l => {
+      const items = listItems(l.id);
+      if(lastPos) items.forEach(it => { it.dist = haversine(lastPos.lat, lastPos.lng, it.lat, it.lng); });
+      items.sort(lastPos ? (a, b) => a.dist - b.dist : (a, b) => a.sortKey.localeCompare(b.sortKey, 'ko'));
+      const h = document.createElement('h3');
+      h.style.setProperty('--c', l.color);
+      h.innerHTML = `<i></i>${l.label} <small>${items.length}곳${lastPos ? ' · 가까운 순' : ''}</small>`;
+      listBody.appendChild(h);
+      const shown = listOpen[l.id] ? items : items.slice(0, LIST_PREVIEW);
+      shown.forEach(it => {
+        const row = document.createElement('button');
+        row.className = 'legend-item';
+        row.type = 'button';
+        row.innerHTML = `${it.badge}<span class="legend-text"><span class="name">${esc(it.name)}</span>`
+          + `<span class="meta">${esc(it.meta)}</span></span>`
+          + (lastPos ? `<span class="list-dist">${formatDistance(it.dist)}</span>` : '');
+        row.addEventListener('click', it.open);
+        listBody.appendChild(row);
+      });
+      if(items.length > LIST_PREVIEW){
+        const more = document.createElement('button');
+        more.className = 'list-more';
+        more.type = 'button';
+        more.textContent = listOpen[l.id] ? '접기' : `${items.length - LIST_PREVIEW}곳 더 보기`;
+        more.addEventListener('click', () => { listOpen[l.id] = !listOpen[l.id]; renderPlaceList(); });
+        listBody.appendChild(more);
+      }
+    });
+  }
+
+  // 위치가 들어올 때마다 부른다. 걸어가며 계속 들어오므로 50m 넘게 움직였을 때만 다시 그린다.
+  function setListPos(lat, lng){
+    if(lastPos && haversine(lastPos.lat, lastPos.lng, lat, lng) < 50) return;
+    lastPos = {lat, lng};
+    listNear.textContent = '내 위치 기준';
+    listNear.disabled = true;
+    renderPlaceList();
+  }
+
+  listNear.addEventListener('click', () => {
+    if(!navigator.geolocation){ listNear.textContent = '위치를 쓸 수 없어요'; return; }
+    listNear.textContent = '위치 찾는 중…';
+    listNear.disabled = true;
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const {latitude:lat, longitude:lng, accuracy} = pos.coords;
+        if(placeMe(lat, lng)) startWatch();
+        setListPos(lat, lng);
+        checkStamps(lat, lng, accuracy);
+      },
+      err => {
+        listNear.disabled = false;
+        listNear.textContent = err.code === err.PERMISSION_DENIED ? '위치 권한이 꺼져 있어요' : '다시 해 보기';
+      },
+      {enableHighAccuracy:true, timeout:10000, maximumAge:60000}
+    );
+  });
+
+  listReady = true;
+  renderPlaceList();
 
   refreshBadge();
   loadNotices();
