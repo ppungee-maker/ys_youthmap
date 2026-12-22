@@ -871,7 +871,7 @@
 
     <button class="stamp-card" id="stampCard" type="button">
       <span class="sc-seal" aria-hidden="true"></span>
-      <span class="sc-text"><b id="stampTitle">도장 코스</b><small id="stampCount">완주 0 / 5</small><span class="sc-missions" id="stampMissions" aria-hidden="true"></span></span>
+      <span class="sc-text"><b id="stampTitle">도장 모으기</b><small id="stampCount">0 / 6</small><span class="sc-missions" id="stampMissions" aria-hidden="true"></span></span>
       <span class="sc-bar" aria-hidden="true"><i id="stampBar"></i></span>
     </button>
 
@@ -2917,21 +2917,22 @@
   //  '내 주변 보물 찾기'로 받은 것을 그대로 쓰고, 어디로도 보내지 않는다. 기록은 이 기기에만.
   const STAMP_RADIUS = 100;          // m — GPS 오차와 지도 좌표 오차(수십 m)를 감안
   const STAMP_MAX_ACCURACY = 150;    // m — 이보다 부정확한 위치로는 찍지 않는다
-  // 25곳을 다섯 개의 테마 코스로 묶는다. 코스 하나를 다 돌면 보물상자 하나가 열린다(5개).
-  // 크기는 3~6곳으로 다르다 — 가까운 곳끼리, 같은 이야기끼리 묶는 게 숫자를 맞추는 것보다 중요하다.
-  // 시간 여행 코스(3곳)가 가장 짧아서 첫 코스로 권하기 좋다. 장소 이름은 PLACES·FACILITIES 와 똑같아야 한다.
+  // 25곳을 네 개의 테마 코스로 묶고, 코스마다 '몇 곳 가면 되는지(need)'를 정한다.
+  // 과학 2 + 시간 여행 1 + 아지트 1 + 책 2 = 도장 6개면 완주, 완주하면 인증서(2026-12-22 사용자 결정).
+  // 코스 크기가 다르니 필요한 수도 다르게 정했다. 나머지 장소도 도장은 찍히지만 완주에는 need 만큼만 센다.
+  // 장소 이름은 PLACES·FACILITIES 와 똑같아야 한다.
   const STAMP_COURSES = [
-    {id:'science', name:'과학 탐험 코스', short:'과학', line:'대덕 과학자숲의 과학관과 박물관을 돌아요.',
+    {id:'science', name:'과학 탐험 코스', short:'과학', need:2, line:'대덕 과학자숲의 과학관과 박물관 중 2곳을 가요.',
       names:['국립중앙과학관', '엑스포과학공원 한빛탑', '한국조폐공사 화폐박물관', '한국지질자원연구원 지질박물관', '대전시민천문대']},
-    {id:'history', name:'시간 여행 코스', short:'시간 여행', line:'선사시대부터 옛 대전까지, 박물관 세 곳이에요.',
+    {id:'history', name:'시간 여행 코스', short:'시간 여행', need:1, line:'선사시대부터 옛 대전까지, 박물관 1곳을 가요.',
       names:['대전선사박물관', '대전시립박물관', '충남대학교 박물관']},
-    {id:'youth', name:'청소년 아지트 코스', short:'아지트', line:'유성구 청소년 시설 여섯 곳을 찾아가요.',
+    {id:'youth', name:'청소년 아지트 코스', short:'아지트', need:1, line:'유성구 청소년 시설 1곳을 찾아가요.',
       names:['구즉청소년문화의집', '유성구청소년수련관', '유성구청소년상담복지센터', '유성구미래교육지원센터', '학교밖청소년지원센터 꿈드림', '장대청소년문화의집']},
-    {id:'bookEast', name:'책 읽는 코스 · 동쪽', short:'책 · 동', line:'관평·전민·가정동의 도서관이에요.',
-      names:['구즉도서관', '관평도서관', '용산도서관', '전민도서관', '엑스포분관', '유성도서관']},
-    {id:'bookWest', name:'책 읽는 코스 · 서쪽', short:'책 · 서', line:'노은·구암·도안·진잠의 도서관이에요.',
-      names:['노은도서관', '아가랑도서관', '구암도서관', '원신흥도서관', '진잠도서관']},
+    {id:'book', name:'책 읽는 코스', short:'책', need:2, line:'우리 동네 도서관 2곳을 가요.',
+      names:['노은도서관', '아가랑도서관', '구암도서관', '원신흥도서관', '진잠도서관',
+             '구즉도서관', '관평도서관', '용산도서관', '전민도서관', '엑스포분관', '유성도서관']},
   ];
+  const STAMP_GOAL = STAMP_COURSES.reduce((n, c) => n + c.need, 0);   // 6
   const courseOf = name => STAMP_COURSES.find(c => c.names.includes(name));
   const STAMP_SPOTS = [
     ...FACILITIES.map(f => ({key:'f:' + f.id, name:f.name, course:courseOf(f.name), layer:'facility',
@@ -2943,18 +2944,18 @@
   ];
   const spotByKey = key => STAMP_SPOTS.find(s => s.key === key);
   const stampCount = () => { const s = getStamps(); return STAMP_SPOTS.filter(sp => s[sp.key]).length; };
-  // 코스마다 모은 수와 크기, 완주한 코스 수
+  // 코스마다 모은 수와 필요한 수. counted = 완주에 세는 도장 수(코스마다 need 까지만).
   function courseState(s = getStamps()){
     const courses = STAMP_COURSES.map(c => {
       const spots = STAMP_SPOTS.filter(sp => sp.course === c);
       const got = spots.filter(sp => s[sp.key]).length;
-      return {c, spots, got, size: spots.length, done: got === spots.length};
+      return {c, spots, got, need: c.need, done: got >= c.need};
     });
-    const done = courses.filter(x => x.done).length;
-    return {courses, done, all: done === courses.length};
+    const counted = courses.reduce((n, x) => n + Math.min(x.got, x.need), 0);
+    return {courses, counted, done: courses.filter(x => x.done).length, all: courses.every(x => x.done)};
   }
 
-  // 머리말의 보물상자. 코스 하나를 완주하면 열린다. open=false 면 뚜껑 닫힌 상자.
+  // 머리말의 보물상자. 도장 6개(코스별 필요한 수)를 다 채우면 열린다. open=false 면 뚜껑 닫힌 상자.
   function chestSvg(open){
     const shadow = `<ellipse cx="50" cy="112" rx="42" ry="5" fill="rgba(74,64,56,.15)"/>`;
     const openTop = `<!-- 열린 뚜껑 -->
@@ -3025,18 +3026,16 @@
   function refreshStamps(){
     const s = getStamps();
     const st = courseState(s);
-    const got = STAMP_SPOTS.filter(sp => s[sp.key]).length;
-    document.getElementById('stampTitle').textContent = st.all ? '모든 코스 완주!' : '도장 코스';
-    document.getElementById('stampCount').textContent = `완주 ${st.done} / ${st.courses.length}`;
-    document.getElementById('stampBar').style.width = (got / STAMP_SPOTS.length * 100) + '%';
+    document.getElementById('stampTitle').textContent = st.all ? '완주!' : '도장 모으기';
+    document.getElementById('stampCount').textContent = `${st.counted} / ${STAMP_GOAL}`;
+    document.getElementById('stampBar').style.width = (st.counted / STAMP_GOAL * 100) + '%';
     document.getElementById('stampMissions').innerHTML =
       st.courses.map(x => `<i class="${x.done ? 'done' : ''}"></i>`).join('');
-    // 머리말 상자: 코스를 하나라도 완주하면 열린다. 아직이면 닫혀 있고, 한 곳만 남은 코스가 있으면 들썩인다.
-    const open = st.done > 0;
+    // 머리말 상자: 6개를 다 채우면 열린다. 하나만 남았으면 들썩인다.
     const chest = document.getElementById('chestBtn');
-    chest.innerHTML = chestSvg(open) + `<span class="chest-tag">${st.all ? '보물왕' : `완주 ${st.done}/${st.courses.length}`}</span>`;
-    chest.classList.toggle('almost', st.courses.some(x => !x.done && x.size - x.got === 1));
-    chest.setAttribute('aria-label', st.all ? '보물상자 — 모든 코스 완주' : `보물상자 — 코스 ${st.done}개 완주`);
+    chest.innerHTML = chestSvg(st.all) + `<span class="chest-tag">${st.all ? '완주!' : `${st.counted}/${STAMP_GOAL}`}</span>`;
+    chest.classList.toggle('almost', !st.all && STAMP_GOAL - st.counted === 1);
+    chest.setAttribute('aria-label', st.all ? '보물상자 — 완주' : `보물상자 — 도장 ${st.counted}/${STAMP_GOAL}`);
     STAMP_SPOTS.forEach(sp => { const el = sp.marker(); if(el) el.classList.toggle('stamped', !!s[sp.key]); });
   }
 
@@ -3063,22 +3062,22 @@
   }
 
   function celebrate(fresh){
+    const before = courseState(Object.fromEntries(Object.entries(getStamps()).filter(([k]) => !fresh.some(sp => sp.key === k))));
     const st = courseState();
-    // 이번 도장으로 완주한 코스(도장이 새로 찍힌 코스 중 지금 다 찬 것)
-    const finished = st.courses.filter(x => x.done && fresh.some(sp => sp.course === x.c));
-    const total = st.courses.length;
+    const finishedNow = st.all && !before.all;
     let title, msg;
-    if(st.all && finished.length){ title = '모든 코스 완주!'; msg = '보물상자 다섯 개를 다 열었어요! 유성구 보물왕이에요.'; }
-    else if(finished.length){ title = `${finished.map(x => x.c.name).join(', ')} 완주!`; msg = `보물상자가 열렸어요! 완주 ${st.done} / ${total}`; }
+    if(finishedNow){ title = '완주!'; msg = '네 코스를 모두 채웠어요! 보물상자가 열렸어요.'; }
+    else if(st.all){ title = '도장 쾅!'; msg = '이미 완주했어요. 도장을 더 모아 보세요!'; }
     else {
       const x = st.courses.find(x => x.c === fresh[0].course);
+      const left = STAMP_GOAL - st.counted;
       title = '도장 쾅!';
-      msg = `${x.c.name} ${x.got} / ${x.size} · ${x.size - x.got}곳 더 가면 완주예요`;
+      msg = (x.done ? `${x.c.name} 채웠어요!` : `${x.c.name} ${x.got} / ${x.need}`) + ` · 완주까지 ${left}개 남았어요`;
     }
     modalInner.innerHTML = `
       <div class="stamp-hero">
         ${yuseongiSmile()}
-        ${finished.length ? `<span class="big-chest">${chestSvg(true)}</span>` : `<span class="big-seal">${stampSeal()}</span>`}
+        ${finishedNow ? `<span class="big-chest">${chestSvg(true)}</span>` : `<span class="big-seal">${stampSeal()}</span>`}
         <h3>${title}</h3>
         <p><strong>${fresh.map(sp => esc(sp.name)).join(', ')}</strong></p>
         <p>${msg}</p>
@@ -3094,7 +3093,7 @@
     const s = getStamps();
     const st = courseState(s);
     const chests = st.courses.map(x =>
-      `<span class="${x.done ? 'done' : 'todo'}">${chestSvg(x.done)}<b>${x.c.short}</b>${x.got}/${x.size}</span>`).join('');
+      `<span class="${x.done ? 'done' : 'todo'}">${chestSvg(x.done)}<b>${x.c.short}</b>${Math.min(x.got, x.need)}/${x.need}</span>`).join('');
     const sections = st.courses.map(x => {
       const cells = x.spots.map(sp => {
         const d = s[sp.key];
@@ -3105,15 +3104,15 @@
         </button>`;
       }).join('');
       return `<div class="course${x.done ? ' done' : ''}">
-        <h4>${x.c.name} <small>${x.done ? '완주!' : `${x.got} / ${x.size}`}</small></h4>
+        <h4>${x.c.name} <small>${x.done ? '채웠어요!' : `${x.got} / ${x.need}`}</small></h4>
         <p class="course-line">${x.c.line}</p>
         <div class="stamp-grid">${cells}</div></div>`;
     }).join('');
     modalInner.innerHTML = `
-      <span class="modal-tag" style="background:#D9473A">도장 코스</span>
-      <h3>${st.all ? '모든 코스 완주!' : `코스 완주 ${st.done} / ${st.courses.length}`}</h3>
+      <span class="modal-tag" style="background:#D9473A">도장 모으기</span>
+      <h3>${st.all ? '완주!' : `완주까지 ${st.counted} / ${STAMP_GOAL}`}</h3>
       <div class="mission-row">${chests}</div>
-      <p>코스 하나의 장소를 모두 돌면 보물상자가 열려요. 순서는 마음대로! 장소에 가서 지도의 <strong>과녁 버튼(내 위치)</strong>을 누르면 도장이 찍혀요. 칸을 누르면 지도에서 어디인지 보여줘요.</p>
+      <p>과학 2곳, 시간 여행 1곳, 아지트 1곳, 책 2곳, 모두 <strong>도장 ${STAMP_GOAL}개</strong>를 모으면 완주예요. 어느 곳을 고를지는 마음대로! 장소에 가서 지도의 <strong>과녁 버튼(내 위치)</strong>을 누르면 도장이 찍혀요. 칸을 누르면 지도에서 어디인지 보여줘요.</p>
       <div class="stamp-board">${sections}</div>
       <button class="modal-close" id="closeBtn">닫기</button>`;
     bindClose();
