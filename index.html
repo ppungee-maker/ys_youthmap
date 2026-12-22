@@ -744,6 +744,17 @@
     text-decoration:underline;text-underline-offset:3px;cursor:pointer;
   }
   .admin-new{width:100%;margin:2px 0 10px;}
+  .admin-cert-btn{display:block;width:100%;margin:-4px 0 10px;padding:9px;border:2px solid #DCE7E6;border-radius:14px;
+    background:#FFFFFF;color:var(--ink);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;}
+  .cert-list{display:grid;gap:8px;margin-top:8px;}
+  .cert-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;
+    border:2px solid #DCE7E6;border-radius:14px;background:#FFFFFF;}
+  .cert-row.given{background:#F3F6F5;}
+  .cert-no{display:block;font-family:ui-monospace,Menlo,monospace;font-size:15px;letter-spacing:.5px;}
+  .cert-meta{display:block;font-size:12px;color:var(--ink-soft);margin-top:2px;}
+  .cert-row button{flex:none;padding:6px 10px;border:2px solid #CFE3D2;border-radius:999px;background:#FFFFFF;
+    color:var(--accent-green);font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
+  .cert-row.given button{color:var(--ink-soft);border-color:#DCE7E6;}
   .notice-tools{display:flex;gap:6px;margin-top:8px;}
   .notice-tools button{
     padding:4px 12px;border:2px solid #DCE7E6;border-radius:999px;
@@ -2343,7 +2354,8 @@
     modalInner.innerHTML = `
       <span class="modal-tag" style="background:var(--accent-coral-deep)">우체국 게시판</span>
       <h3>섬에 도착한 소식</h3>
-      ${admin ? '<button class="admin-submit admin-new" id="adminNew" type="button">＋ 새 소식 쓰기</button>' : ''}
+      ${admin ? `<button class="admin-submit admin-new" id="adminNew" type="button">＋ 새 소식 쓰기</button>
+        <button class="admin-cert-btn" id="adminCerts" type="button">인증서 발급 기록 보기</button>` : ''}
       <div class="notice-list">${items}</div>
       <p class="admin-status" id="adminStatus" role="status"></p>
       <button class="modal-close" id="closeBtn">닫기</button>
@@ -2356,6 +2368,7 @@
     }
     if(admin){
       document.getElementById('adminNew').addEventListener('click', ()=>openEditor(null));
+      document.getElementById('adminCerts').addEventListener('click', openCertLog);
       modalInner.querySelectorAll('[data-edit]').forEach(b =>
         b.addEventListener('click', ()=>openEditor(NOTICES[Number(b.dataset.edit)])));
       modalInner.querySelectorAll('[data-del]').forEach(b =>
@@ -2370,6 +2383,7 @@
     locked:'로그인을 여러 번 틀려서 10분 동안 잠겼어요. 잠시 후 다시 해 주세요.',
     empty:'제목을 적어 주세요.',
     'not-found':'이미 지워진 소식이에요. 게시판을 새로 불러왔어요.',
+    'too-many':'오늘은 이곳에서 인증서를 너무 많이 받았어요. 내일 다시 해 주세요.',
     'not-configured':'서버에 관리자 아이디·비밀번호가 아직 설정되지 않았어요. 안내서(HOWTO)를 확인해 주세요.',
   };
   const adminError = code => ADMIN_ERRORS[code] || '잠시 후 다시 해 주세요.';
@@ -2460,6 +2474,57 @@
     if(!out.ok) return handleAdminFail(out, say);
     useNotices(out);
     openPost();
+  }
+
+  // ── 인증서 발급 기록 (관리자만) ──────────────────────────────────
+  //  아이가 인증서를 받으면 서버가 발급번호·일시를 남긴다(이름은 없음). 기념품을 줄 때 아이가 보여준
+  //  인증서의 발급번호를 여기서 찾아 '기념품 줬어요'를 누르면, 같은 번호로 두 번 받는 걸 막을 수 있다.
+  let certLog = [];
+  async function openCertLog(){
+    modalInner.innerHTML = `
+      <span class="modal-tag" style="background:var(--accent-coral-deep)">우체국 관리자</span>
+      <h3>인증서 발급 기록</h3>
+      <p class="admin-status" id="adminStatus" role="status">불러오는 중이에요…</p>
+      <button class="modal-close" id="closeBtn">게시판으로 돌아가기</button>`;
+    document.getElementById('closeBtn').addEventListener('click', openPost);
+    if(!modal.open) modal.showModal();
+    const out = await noticeApi('GET', '/certificates');
+    if(!out.ok) return handleAdminFail(out, sayer());
+    certLog = out.certificates || [];
+    drawCertLog('');
+  }
+  function drawCertLog(query){
+    const q = query.trim().toUpperCase().replace(/\s/g, '');
+    const shown = q ? certLog.filter(c => c.no.replace(/-/g, '').includes(q.replace(/-/g, ''))) : certLog;
+    const given = certLog.filter(c => c.given).length;
+    const rows = shown.map(c => `
+      <div class="cert-row${c.given ? ' given' : ''}">
+        <div><b class="cert-no">${esc(c.no)}</b>
+          <span class="cert-meta">${esc(c.at)} 발급${c.courses ? ` · 코스 ${c.courses}개` : ''}${c.given ? ` · ${esc(c.givenAt)} 기념품 줌` : ''}</span></div>
+        <button type="button" data-no="${esc(c.no)}" data-given="${c.given ? 1 : 0}">${c.given ? '취소' : '기념품 줬어요'}</button>
+      </div>`).join('');
+    modalInner.innerHTML = `
+      <span class="modal-tag" style="background:var(--accent-coral-deep)">우체국 관리자</span>
+      <h3>인증서 발급 기록</h3>
+      <p>발급 <strong>${certLog.length}</strong>장 · 기념품 준 것 <strong>${given}</strong>장</p>
+      <form class="admin-form" id="certSearch"><label>발급번호로 찾기
+        <input type="text" id="certQuery" placeholder="예: YS-0315-K7QF" autocapitalize="characters" spellcheck="false" value="${esc(query)}"></label></form>
+      <p class="admin-status" id="adminStatus" role="status"></p>
+      <div class="cert-list">${rows || `<p>${q ? '그 번호로 발급된 인증서가 없어요. 번호를 다시 확인해 주세요.' : '아직 발급된 인증서가 없어요.'}</p>`}</div>
+      <button class="modal-close" id="closeBtn">게시판으로 돌아가기</button>`;
+    document.getElementById('closeBtn').addEventListener('click', openPost);
+    const input = document.getElementById('certQuery');
+    input.addEventListener('input', () => { const pos = input.value; drawCertLog(pos); const el = document.getElementById('certQuery'); el.focus(); el.setSelectionRange(pos.length, pos.length); });
+    document.getElementById('certSearch').addEventListener('submit', e => e.preventDefault());
+    modalInner.querySelectorAll('.cert-row button').forEach(b => b.addEventListener('click', async () => {
+      const giving = b.dataset.given !== '1';
+      if(!giving && !confirm(`${b.dataset.no} 의 '기념품 줌' 표시를 취소할까요?`)) return;
+      b.disabled = true;
+      const out = await noticeApi('PUT', '/certificates/' + encodeURIComponent(b.dataset.no), {given:giving});
+      if(!out.ok){ b.disabled = false; return handleAdminFail(out, sayer()); }
+      certLog = certLog.map(c => c.no === out.certificate.no ? out.certificate : c);
+      drawCertLog(document.getElementById('certQuery').value);
+    }));
   }
 
   // 비밀번호가 바뀌었거나 잠겼으면 로그아웃시키고, 이미 지워진 글이면 목록을 새로 받는다
