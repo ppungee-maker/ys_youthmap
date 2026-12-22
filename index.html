@@ -254,6 +254,9 @@
 
   .stamp-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;margin:4px 0 6px;}
   .stamp-hero .stamp-face{width:120px;height:auto;filter:drop-shadow(0 4px 4px rgba(54,64,45,.25));}
+  .cert-cta{width:100%;margin:4px 0 8px;background:#D9473A;}
+  .cert-img{display:block;width:100%;height:auto;margin:8px 0 6px;border-radius:12px;box-shadow:0 8px 20px -10px rgba(40,60,40,.5);}
+  .cert-note{font-size:12.5px;color:var(--ink-soft);margin:4px 0 8px;}
   .stamp-hero .big-chest{width:110px;margin-top:4px;animation:stampIn .5s cubic-bezier(.2,1.6,.4,1) both;}
   .stamp-hero .big-seal{width:92px;height:92px;margin-top:-26px;margin-left:110px;animation:stampIn .5s cubic-bezier(.2,1.6,.4,1) both;}
   @keyframes stampIn{from{transform:scale(2.4) rotate(-30deg);opacity:0;}to{transform:scale(1) rotate(-12deg);opacity:1;}}
@@ -3082,10 +3085,12 @@
         <p><strong>${fresh.map(sp => esc(sp.name)).join(', ')}</strong></p>
         <p>${msg}</p>
       </div>
-      <button class="admin-submit" id="toBoard" type="button" style="width:100%">내 도장판 보기</button>
+      ${finishedNow ? '<button class="admin-submit cert-cta" id="toCert" type="button">완주 인증서 받기</button>' : ''}
+      <button class="${finishedNow ? 'modal-close' : 'admin-submit'}" id="toBoard" type="button" style="width:100%">내 도장판 보기</button>
       <button class="modal-close" id="closeBtn">닫기</button>`;
     bindClose();
     document.getElementById('toBoard').addEventListener('click', openStampBoard);
+    if(finishedNow) document.getElementById('toCert').addEventListener('click', openCertificate);
     if(!modal.open) modal.showModal();
   }
 
@@ -3112,12 +3117,14 @@
       <span class="modal-tag" style="background:#D9473A">도장 모으기</span>
       <h3>${st.all ? '완주!' : `완주까지 ${st.counted} / ${STAMP_GOAL}`}</h3>
       <div class="mission-row">${chests}</div>
+      ${st.all ? `<button class="admin-submit cert-cta" id="toCert" type="button">${getCert() ? '내 완주 인증서 보기' : '완주 인증서 받기'}</button>` : ''}
       <p>과학 2곳, 시간 여행 1곳, 아지트 1곳, 책 2곳, 모두 <strong>도장 ${STAMP_GOAL}개</strong>를 모으면 완주예요. 어느 곳을 고를지는 마음대로! 장소에 가서 지도의 <strong>과녁 버튼(내 위치)</strong>을 누르면 도장이 찍혀요. 칸을 누르면 지도에서 어디인지 보여줘요.</p>
       <div class="stamp-board">${sections}</div>
       <button class="modal-close" id="closeBtn">닫기</button>`;
     bindClose();
     modalInner.querySelectorAll('.stamp-cell').forEach(b =>
       b.addEventListener('click', ()=>showSpot(spotByKey(b.dataset.key))));
+    if(st.all) document.getElementById('toCert').addEventListener('click', openCertificate);
     if(!modal.open) modal.showModal();
   }
 
@@ -3143,6 +3150,175 @@
   document.getElementById('chestBtn').addEventListener('click', openStampBoard);
   document.querySelector('.sc-seal').innerHTML = stampSeal();
   refreshStamps();
+
+  // ── 완주 인증서 ─────────────────────────────────────────────────
+  //  완주(도장 6개)하면 받는다. 발급번호·일시는 서버(/certificates)가 매기고, 이름은 이 휴대폰 안에서
+  //  그림에 그려 넣기만 한다(서버로 보내지 않음 — 만 14세 미만 개인정보, 2026-12-18 결정).
+  //  받은 인증서는 yuseong_cert 에 기억해 두고 다시 열면 같은 번호로 보여준다(새로 발급하지 않음).
+  //  그림은 canvas 로 그린다. 디자인은 지도와 같은 색·글꼴·유성이(매뉴얼 표정 그대로)·보물상자.
+  const CERT_KEY = 'yuseong_cert';
+  function getCert(){ try{ return JSON.parse(localStorage.getItem(CERT_KEY) || 'null'); }catch(e){ return null; } }
+  function setCert(c){ try{ localStorage.setItem(CERT_KEY, JSON.stringify(c)); }catch(e){} }
+
+  function openCertificate(){
+    if(!courseState().all) return openStampBoard();
+    const have = getCert();
+    if(have) return showCertificate(have);
+    modalInner.innerHTML = `
+      <span class="modal-tag" style="background:#D9473A">완주 인증서</span>
+      <h3>인증서에 넣을 이름</h3>
+      <form class="admin-form" id="certForm" novalidate>
+        <label>이름 <small>(10자까지)</small>
+          <input type="text" id="certName" maxlength="10" autocomplete="off" required></label>
+        <p class="cert-note">이름은 인증서 그림에만 들어가고, 어디에도 보내거나 저장하지 않아요. 한 번 받으면 이름을 바꿀 수 없어요.</p>
+        <p class="admin-status" id="adminStatus" role="status"></p>
+        <button class="admin-submit" id="adminSubmit" type="submit">인증서 받기</button>
+      </form>
+      <button class="modal-close" id="closeBtn">닫기</button>`;
+    bindClose();
+    document.getElementById('certForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = document.getElementById('certName').value.replace(/\s+/g, ' ').trim().slice(0, 10);
+      const say = sayer();
+      if(!name){ say('이름을 적어 주세요.', 'err'); return; }
+      if(!NOTICE_API){ say('지금은 인증서를 받을 수 없어요.', 'err'); return; }
+      busy(true); say('발급번호를 받는 중이에요…');
+      const st = courseState();
+      const out = await noticeApi('POST', '/certificates', {courses: st.done, stamps: stampCount()}, '');
+      busy(false);
+      if(!out.ok){ say(out.error === 'network' ? '인터넷 연결을 확인하고 다시 해 주세요.' : adminError(out.error), 'err'); return; }
+      const cert = {no: out.certificate.no, at: out.certificate.at, name};
+      setCert(cert);
+      showCertificate(cert);
+    });
+    if(!modal.open) modal.showModal();
+    document.getElementById('certName').focus();
+  }
+
+  async function showCertificate(c){
+    modalInner.innerHTML = `
+      <span class="modal-tag" style="background:#D9473A">완주 인증서</span>
+      <h3>축하해요, ${esc(c.name)} 탐험가!</h3>
+      <p class="admin-status" id="adminStatus" role="status">인증서를 그리는 중이에요…</p>
+      <button class="modal-close" id="closeBtn">닫기</button>`;
+    bindClose();
+    if(!modal.open) modal.showModal();
+    const canvas = await drawCertificate(c);
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    const url = URL.createObjectURL(blob);
+    modalInner.innerHTML = `
+      <span class="modal-tag" style="background:#D9473A">완주 인증서</span>
+      <h3>축하해요, ${esc(c.name)} 탐험가!</h3>
+      <img class="cert-img" src="${url}" alt="${esc(c.name)} 완주 인증서, 발급번호 ${esc(c.no)}">
+      <p class="cert-note">기념품을 받을 때 이 인증서를 보여 주세요. 받는 곳과 기간은 우체국 소식에서 알려 드려요. 그림을 꾹 눌러도 저장할 수 있어요.</p>
+      <button class="admin-submit" id="certSave" type="button" style="width:100%">인증서 저장하기</button>
+      <button class="modal-close" id="closeBtn">닫기</button>`;
+    bindClose();
+    document.getElementById('certSave').addEventListener('click', async () => {
+      const fileName = `유성구보물찾기_인증서_${c.no}.png`;
+      const file = new File([blob], fileName, {type:'image/png'});
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        try{ await navigator.share({files:[file], title:'유성구 보물찾기 완주 인증서'}); return; }
+        catch(e){ if(e.name === 'AbortError') return; }
+      }
+      const a = document.createElement('a');
+      a.href = url; a.download = fileName;
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+  }
+
+  // SVG 문자열 → 그림. 페이지의 CSS 변수(var(--gold) 등)는 그림 안에서 안 풀리므로 실제 색으로 바꿔 넣는다.
+  function svgImage(svg, w, h){
+    const css = getComputedStyle(document.documentElement);
+    const src = svg.replace(/class="[^"]*"/, '')
+      .replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"`)
+      .replace(/var\((--[\w-]+)\)/g, (m, n) => css.getPropertyValue(n).trim() || '#000');
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = rej;
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+    });
+  }
+
+  // 완주에 센 도장(코스마다 먼저 찍은 need 개)
+  function countedStamps(){
+    const s = getStamps();
+    return STAMP_COURSES.flatMap(c => STAMP_SPOTS
+      .filter(sp => sp.course === c && s[sp.key])
+      .sort((a, b) => s[a.key].localeCompare(s[b.key]))
+      .slice(0, c.need)
+      .map(sp => ({course:c, name:sp.name, date:s[sp.key]})));
+  }
+
+  async function drawCertificate(c){
+    await Promise.all(["400 40px 'Jua'", "700 40px 'Gaegu'", "400 40px 'Gowun Dodum'"]
+      .map(f => document.fonts.load(f).catch(() => {})));
+    const W = 1080, H = 1528;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    const css = getComputedStyle(document.documentElement);
+    const col = n => css.getPropertyValue(n).trim();
+    const ink = col('--ink'), soft = col('--ink-soft'), green = col('--accent-green'), red = '#D9473A';
+    const text = (t, x, y, font, color, align = 'center') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y); };
+    const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+    // 글자 단위로 줄바꿈(한국어는 띄어쓰기가 적어서), 최대 lines 줄
+    const wrap = (t, maxW, font, lines) => {
+      g.font = font; const out = []; let cur = '';
+      for(const ch of t){
+        if(g.measureText(cur + ch).width > maxW && cur){ out.push(cur); cur = ch.trim(); if(out.length === lines) break; }
+        else cur += ch;
+      }
+      if(out.length < lines && cur) out.push(cur);
+      if(out.length === lines && out.join('').length < t.replace(/^\s+/, '').length) out[lines - 1] = out[lines - 1].slice(0, -1) + '…';
+      return out;
+    };
+
+    // 바다(지도 바깥과 같은 파랑) 위에 종이
+    g.fillStyle = col('--sea'); g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.18)';
+    g.beginPath(); g.moveTo(0, 260); g.lineTo(W, 0); g.lineTo(W, 120); g.lineTo(0, 380); g.fill();
+    round(44, 44, W - 88, H - 88, 44); g.fillStyle = '#FFFDF8'; g.fill();
+    g.setLineDash([14, 10]); g.lineWidth = 5; g.strokeStyle = '#F0B9A8';
+    round(70, 70, W - 140, H - 140, 30); g.stroke(); g.setLineDash([]);
+
+    text('유성구 보물찾기', W / 2, 170, "400 44px 'Jua'", green);
+    text('완주 인증서', W / 2, 290, "400 112px 'Jua'", red);
+
+    const [face, chest, seal] = await Promise.all([
+      svgImage(yuseongiSmile(), 250, 200), svgImage(chestSvg(true), 210, 252), svgImage(stampSeal(), 200, 200)]);
+    g.drawImage(face, W / 2 - 270, 330, 250, 200);
+    g.drawImage(chest, W / 2 + 30, 300, 210, 252);
+
+    text(c.name, W / 2, 650, "700 104px 'Gaegu'", ink);
+    g.fillStyle = '#F0C9BF'; g.fillRect(W / 2 - 280, 672, 560, 5);
+    text('탐험가', W / 2, 730, "400 40px 'Jua'", soft);
+    text('유성구 곳곳을 직접 찾아가', W / 2, 815, "400 38px 'Gowun Dodum'", ink);
+    text('네 가지 보물 코스를 모두 채웠어요.', W / 2, 870, "400 38px 'Gowun Dodum'", ink);
+
+    // 완주에 센 도장 6칸: 코스 · 장소 · 날짜
+    const cells = countedStamps().slice(0, 6);
+    const cw = 292, ch = 196, gap = 22, x0 = (W - 3 * cw - 2 * gap) / 2, y0 = 930;
+    cells.forEach((st, i) => {
+      const x = x0 + (i % 3) * (cw + gap), y = y0 + Math.floor(i / 3) * (ch + gap);
+      round(x, y, cw, ch, 26); g.fillStyle = '#FFF4F1'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#F0C9BF'; g.stroke();
+      g.save(); g.translate(x + 52, y + 56); g.rotate(-0.21); g.drawImage(seal, -36, -36, 72, 72); g.restore();
+      text(st.course.short, x + 100, y + 50, "400 28px 'Jua'", red, 'left');
+      text(st.date, x + 100, y + 84, "400 24px 'Jua'", soft, 'left');
+      wrap(st.name, cw - 36, "400 27px 'Gowun Dodum'", 2)
+        .forEach((line, j) => text(line, x + cw / 2, y + 132 + j * 34, "400 27px 'Gowun Dodum'", ink));
+    });
+
+    // 발급번호·일시, 큰 도장
+    text('발급번호', 120, 1390, "400 30px 'Jua'", soft, 'left');
+    text(c.no, 270, 1390, "400 40px 'Jua'", ink, 'left');
+    text('발급일시', 120, 1444, "400 30px 'Jua'", soft, 'left');
+    text(c.at, 270, 1444, "400 34px 'Jua'", ink, 'left');
+    g.save(); g.translate(W - 230, 1370); g.rotate(-0.21); g.globalAlpha = .92;
+    g.drawImage(seal, -80, -80, 160, 160); g.restore();
+    return cv;
+  }
 
   // ── 보물 목록: 켜 둔 칩마다 장소를 지도 아래에 늘어놓는다 ───────────────────
   //  내 위치를 알면 가까운 순(거리 표시), 모르면 이름 순. 공원(93곳)처럼 긴 목록은 앞의 몇 개만 보이고
