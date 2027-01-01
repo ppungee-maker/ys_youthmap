@@ -61,4 +61,4 @@ docs/screenshots/          이 소개글의 화면 캡처
 
 ---
 
-기획·디자인·개발: [@ppungee-maker](https://github.com/ppungee-maker) · 2026년 11월 ~ 2027년 1월 · 대전 유성구 파일럿 프로젝트
+기획·디자인·개발: 황지영 ([@ppungee-maker](https://github.com/ppungee-maker)) · 2026년 11월 ~ 2027년 1월 · 대전 유성구 파일럿 프로젝트
